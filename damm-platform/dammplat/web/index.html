@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plataforma DAMM &mdash; Coleta</title>
+<style>
+  :root {
+    --bg:#0f1419; --panel:#1a2029; --line:#2a333f; --fg:#d7dee8;
+    --dim:#7f8c9b; --acc:#3d9df3; --ok:#2ecc71; --warn:#f39c12; --err:#e74c3c;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5
+         -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  header { background:var(--panel); border-bottom:1px solid var(--line);
+           padding:14px 20px; display:flex; align-items:center; gap:16px; }
+  header h1 { margin:0; font-size:16px; font-weight:600; letter-spacing:.3px; }
+  header .sp { flex:1; }
+  #health { font-size:12px; color:var(--dim); }
+  nav { display:flex; gap:2px; padding:0 20px; background:var(--panel);
+        border-bottom:1px solid var(--line); }
+  nav button { background:none; border:none; border-bottom:2px solid transparent;
+               color:var(--dim); padding:10px 16px; cursor:pointer; font-size:13px; }
+  nav button:hover { color:var(--fg); }
+  nav button.on { color:var(--acc); border-bottom-color:var(--acc); }
+  main { padding:20px; max-width:1200px; }
+  section { display:none; } section.on { display:block; }
+  .card { background:var(--panel); border:1px solid var(--line);
+          border-radius:6px; padding:16px; margin-bottom:16px; }
+  .card h2 { margin:0 0 12px; font-size:13px; text-transform:uppercase;
+             letter-spacing:.6px; color:var(--dim); font-weight:600; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .row > * { flex:1; min-width:130px; }
+  label { display:block; font-size:11px; color:var(--dim); margin-bottom:3px; }
+  input,select,textarea { width:100%; background:var(--bg); color:var(--fg);
+      border:1px solid var(--line); border-radius:4px; padding:7px 9px;
+      font-size:13px; font-family:inherit; }
+  textarea { font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+             font-size:12px; resize:vertical; }
+  input:focus,select:focus,textarea:focus { outline:none; border-color:var(--acc); }
+  button.act { background:var(--acc); color:#fff; border:none; border-radius:4px;
+               padding:8px 16px; cursor:pointer; font-size:13px; font-weight:500; }
+  button.act:hover { filter:brightness(1.12); }
+  button.act.sec { background:var(--line); }
+  button.act.dgr { background:var(--err); }
+  button.sm { padding:4px 10px; font-size:12px; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th { text-align:left; color:var(--dim); font-weight:600; font-size:11px;
+       text-transform:uppercase; letter-spacing:.4px;
+       border-bottom:1px solid var(--line); padding:7px 8px; }
+  td { padding:7px 8px; border-bottom:1px solid var(--line); }
+  tr:last-child td { border-bottom:none; }
+  code,pre { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:4px;
+        padding:11px; overflow:auto; max-height:340px; font-size:12px;
+        white-space:pre-wrap; word-break:break-word; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:10px;
+          font-size:11px; font-weight:600; }
+  .pill.ok{background:rgba(46,204,113,.16);color:var(--ok)}
+  .pill.warn{background:rgba(243,156,18,.16);color:var(--warn)}
+  .pill.err{background:rgba(231,76,60,.16);color:var(--err)}
+  .toast { position:fixed; right:18px; bottom:18px; background:var(--panel);
+           border:1px solid var(--line); border-left:3px solid var(--acc);
+           border-radius:4px; padding:11px 15px; max-width:420px; font-size:13px;
+           box-shadow:0 6px 22px rgba(0,0,0,.45); z-index:99; }
+  .toast.err { border-left-color:var(--err); }
+  .hint { font-size:11.5px; color:var(--dim); margin:-4px 0 10px; }
+  .rules-hd,.rule { display:grid; grid-template-columns:3fr 2fr 90px 70px 34px;
+                    gap:7px; align-items:center; margin-bottom:6px; }
+  .rules-hd { font-size:11px; color:var(--dim); text-transform:uppercase; }
+  .del { background:var(--err); color:#fff; border:none; border-radius:4px;
+         cursor:pointer; padding:6px 0; font-size:14px; line-height:1; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media(max-width:820px){ .grid2{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Plataforma DAMM</h1>
+  <span class="sp"></span>
+  <span id="health">carregando...</span>
+</header>
+
+<nav>
+  <button class="on" data-tab="exec">Executar / Testar</button>
+  <button data-tab="cmds">Comandos</button>
+  <button data-tab="devs">Dispositivos</button>
+  <button data-tab="mon">Monitoramento</button>
+</nav>
+
+<main>
+
+<!-- ================= EXECUTAR / TESTAR ================= -->
+<section id="exec" class="on">
+  <div class="card">
+    <h2>Testar regras sem tocar no rádio</h2>
+    <p class="hint">Cole a saída bruta do equipamento e veja exatamente o que
+      as regras extraem. Nenhum pacote é enviado. Use isto para desenvolver
+      um comando novo antes de apontar para produção.</p>
+    <div class="row">
+      <div style="flex:2">
+        <label>Comando (fonte das regras)</label>
+        <select id="pv-cmd"></select>
+      </div>
+      <div style="flex:0 0 auto; display:flex; align-items:flex-end; gap:8px">
+        <button class="act sec" onclick="loadSample()">Carregar exemplo</button>
+        <button class="act" onclick="preview()">Testar parse</button>
+      </div>
+    </div>
+    <label>Saída bruta</label>
+    <textarea id="pv-raw" rows="11" placeholder="Current UL Opportunity Linearization :  120  60  30  0"></textarea>
+    <div id="pv-out" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Executar contra o rádio</h2>
+    <p class="hint">Envia de verdade via TCP. O destino é sempre um dispositivo
+      cadastrado &mdash; não há como apontar para host arbitrário.</p>
+    <div class="row">
+      <div><label>Dispositivo</label><select id="ex-dev"></select></div>
+      <div><label>Comando</label><select id="ex-cmd"></select></div>
+      <div style="flex:0 0 auto; display:flex; align-items:flex-end">
+        <button class="act" onclick="execute()">Executar</button>
+      </div>
+    </div>
+    <label>ou payload exploratório (ignora o comando acima, não persiste)</label>
+    <input id="ex-raw" placeholder="S99/UMACSTATISTIC">
+    <div id="ex-out" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- ================= COMANDOS ================= -->
+<section id="cmds">
+  <div class="card">
+    <h2>Novo comando</h2>
+    <div class="row">
+      <div><label>Nome</label><input id="c-name" placeholder="umac-statistic"></div>
+      <div><label>Payload TCP</label><input id="c-payload" placeholder="S99/UMACSTATISTIC"></div>
+      <div><label>Measurement</label><input id="c-meas" placeholder="damm_umac_current"></div>
+    </div>
+    <div class="row">
+      <div><label>Tag de série</label><input id="c-slabel" placeholder="channel"></div>
+      <div style="flex:2"><label>Valores da série (colunas, em ordem)</label>
+        <input id="c-svals" placeholder="MCCH, SCCH1, SCCH2, SCCH3"></div>
+      <div><label>Intervalo (s)</label><input id="c-interval" type="number" value="60"></div>
+      <div><label>Envios</label><input id="c-sendcount" type="number" value="2"></div>
+    </div>
+    <p class="hint">Envios = quantas vezes repetir o payload. O rádio DAMM
+      costuma ignorar o primeiro, então 2 é o padrão do script original.</p>
+
+    <h2 style="margin-top:18px">Regras de parsing</h2>
+    <p class="hint">Cada regra casa um prefixo de linha e mapeia as colunas
+      posicionalmente para os valores da série.</p>
+    <div class="rules-hd">
+      <span>Prefixo da linha</span><span>Nome do field</span>
+      <span>Tipo</span><span>Sufixo</span><span></span>
+    </div>
+    <div id="c-rules"></div>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:0 0 auto">
+        <button class="act sec sm" onclick="addRule()">+ Regra</button>
+        <button class="act sec sm" onclick="fillUmac()">Preencher UMAC (15)</button>
+      </div>
+      <div class="sp" style="flex:1"></div>
+      <div style="flex:0 0 auto"><button class="act" onclick="createCmd()">Criar comando</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Comandos cadastrados</h2>
+    <table><thead><tr><th>ID</th><th>Nome</th><th>Payload</th>
+      <th>Measurement</th><th>Série</th><th>Regras</th><th>Int.</th><th></th>
+    </tr></thead><tbody id="cmd-rows"></tbody></table>
+  </div>
+</section>
+
+<!-- ================= DISPOSITIVOS ================= -->
+<section id="devs">
+  <div class="card">
+    <h2>Novo dispositivo</h2>
+    <div class="row">
+      <div><label>Nome</label><input id="d-name" placeholder="radio-01"></div>
+      <div><label>Host / IP</label><input id="d-host" placeholder="172.16.1.10"></div>
+      <div><label>Porta</label><input id="d-port" type="number" value="1024"></div>
+      <div><label>Site</label><input id="d-site" placeholder="GALEAO"></div>
+      <div><label>Wake</label><input id="d-wake" value="!"></div>
+      <div><label>Timeout (s)</label><input id="d-timeout" type="number" value="5"></div>
+    </div>
+    <button class="act" onclick="createDev()">Criar dispositivo</button>
+  </div>
+
+  <div class="card">
+    <h2>Dispositivos</h2>
+    <table><thead><tr><th>ID</th><th>Nome</th><th>Endereço</th><th>Site</th>
+      <th>Wake</th><th>Timeout</th><th></th></tr></thead>
+      <tbody id="dev-rows"></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>Vincular dispositivo &times; comando</h2>
+    <p class="hint">Só pares vinculados entram no agendamento automático.</p>
+    <div class="row">
+      <div><label>Dispositivo</label><select id="b-dev"></select></div>
+      <div><label>Comando</label><select id="b-cmd"></select></div>
+      <div style="flex:0 0 auto; display:flex; align-items:flex-end; gap:8px">
+        <button class="act" onclick="bind(1)">Vincular</button>
+        <button class="act sec" onclick="bind(0)">Desvincular</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MONITORAMENTO ================= -->
+<section id="mon">
+  <div class="card">
+    <h2>Endpoints para coleta</h2>
+    <div class="grid2">
+      <div>
+        <label>Influx Line Protocol</label>
+        <pre id="ep-influx">GET /influx</pre>
+      </div>
+      <div>
+        <label>Prometheus</label>
+        <pre id="ep-prom">GET /metrics</pre>
+      </div>
+    </div>
+    <label style="margin-top:10px">Telegraf</label>
+    <pre>[[inputs.http]]
+  urls = ["http://127.0.0.1:8787/influx"]
+  data_format = "influx"
+  interval = "60s"</pre>
+  </div>
+
+  <div class="card">
+    <h2>Últimas amostras
+      <button class="act sec sm" style="float:right" onclick="loadMon()">Atualizar</button>
+    </h2>
+    <table><thead><tr><th>Dispositivo</th><th>Comando</th><th>Série</th>
+      <th>Fields</th><th>Timestamp</th></tr></thead>
+      <tbody id="sample-rows"></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>Histórico de execuções &mdash; auto-telemetria</h2>
+    <p class="hint">Toda execução é registrada, inclusive as que falham. É o que
+      elimina a falha silenciosa do script original.</p>
+    <table><thead><tr><th>Quando</th><th>Dispositivo</th><th>Comando</th>
+      <th>Status</th><th>ms</th><th>Bytes</th><th>Pontos</th><th>Erro</th>
+    </tr></thead><tbody id="exec-rows"></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>Saída /influx ao vivo</h2>
+    <pre id="influx-out">—</pre>
+  </div>
+</section>
+
+</main>
+
+<script>
+const UMAC = [
+ ["Current UL Opportunity Linearization","ul_opp_linearization","int",""],
+ ["Current UL Opportunity ReservdAccess","ul_opp_reserved_access","int",""],
+ ["Current UL Opportunity RandomAccess","ul_opp_random_access","int",""],
+ ["Current UL Decoded ReservedAccess","ul_decoded_reserved","int",""],
+ ["Current UL Decoded RandomAccess","ul_decoded_random","int",""],
+ ["Current UL Undecodable RA above TH","ul_undec_above_th","int",""],
+ ["Current UL Undecodable RA below TH","ul_undec_below_th","int",""],
+ ["Current DL BSCH","dl_bsch","int",""],
+ ["Current DL BNCH","dl_bnch","int",""],
+ ["Current DL Signalling","dl_signalling","int",""],
+ ["Current DL Free","dl_free","int",""],
+ ["Current Calc offered traffic RA","curr_offered_ra_pct","float","%"],
+ ["Current Calc carried traffic RA","curr_carried_ra_pct","float","%"],
+ ["Current Calc carried traffic Uplink","curr_carried_ul_pct","float","%"],
+ ["Current Calc carried traffic Downlnk","curr_carried_dl_pct","float","%"]
+];
+
+const TOKEN = localStorage.getItem("damm_token") || "";
+let devices = [], commands = [];
+
+function toast(msg, isErr) {
+  const el = document.createElement("div");
+  el.className = "toast" + (isErr ? " err" : "");
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+}
+
+async function api(path, method, body) {
+  const opt = { method: method || "GET", headers: {} };
+  if (TOKEN) opt.headers["X-Auth-Token"] = TOKEN;
+  if (body) { opt.headers["Content-Type"] = "application/json";
+              opt.body = JSON.stringify(body); }
+  const res = await fetch(path, opt);
+  const txt = await res.text();
+  let data; try { data = JSON.parse(txt); } catch (e) { data = txt; }
+  if (!res.ok) throw new Error((data && data.error) || ("HTTP " + res.status));
+  return data;
+}
+
+function esc(s) {
+  return String(s === null || s === undefined ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+// ---- navegação ----
+document.querySelectorAll("nav button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("nav button").forEach(x => x.classList.remove("on"));
+    document.querySelectorAll("section").forEach(x => x.classList.remove("on"));
+    b.classList.add("on");
+    document.getElementById(b.dataset.tab).classList.add("on");
+    if (b.dataset.tab === "mon") loadMon();
+  };
+});
+
+// ---- carga inicial ----
+async function refresh() {
+  try {
+    const h = await api("/health");
+    document.getElementById("health").textContent =
+      h.devices + " dispositivos · " + h.commands + " comandos · " +
+      h.bindings + " vínculos";
+    devices  = (await api("/api/devices")).devices;
+    commands = (await api("/api/commands")).commands;
+    fillSelects(); renderDevs(); renderCmds();
+  } catch (e) {
+    document.getElementById("health").textContent = "erro: " + e.message;
+  }
+}
+
+function fillSelects() {
+  const dOpts = devices.map(d =>
+    `<option value="${d.id}">${esc(d.name)} (${esc(d.host)}:${d.port})</option>`).join("");
+  const cOpts = commands.map(c =>
+    `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  ["ex-dev","b-dev"].forEach(i => document.getElementById(i).innerHTML = dOpts);
+  ["ex-cmd","b-cmd","pv-cmd"].forEach(i => document.getElementById(i).innerHTML = cOpts);
+}
+
+function renderDevs() {
+  document.getElementById("dev-rows").innerHTML = devices.map(d => `
+    <tr><td>${d.id}</td><td><b>${esc(d.name)}</b></td>
+    <td><code>${esc(d.host)}:${d.port}</code></td><td>${esc(d.site)}</td>
+    <td><code>${esc(d.wake_sequence)}</code></td><td>${d.timeout_s}s</td>
+    <td><button class="act dgr sm" onclick="delDev(${d.id})">Excluir</button></td></tr>
+  `).join("") || `<tr><td colspan="7" style="color:var(--dim)">nenhum</td></tr>`;
+}
+
+function renderCmds() {
+  document.getElementById("cmd-rows").innerHTML = commands.map(c => `
+    <tr><td>${c.id}</td><td><b>${esc(c.name)}</b></td>
+    <td><code>${esc(c.payload)}</code></td><td>${esc(c.measurement)}</td>
+    <td>${esc(c.series_label || "-")}: ${esc((c.series_values||[]).join(", ")) || "-"}</td>
+    <td>${(c.rules||[]).length}</td><td>${c.interval_s}s</td>
+    <td><button class="act dgr sm" onclick="delCmd(${c.id})">Excluir</button></td></tr>
+  `).join("") || `<tr><td colspan="8" style="color:var(--dim)">nenhum</td></tr>`;
+}
+
+// ---- regras ----
+function addRule(p, f, t, s) {
+  const div = document.createElement("div");
+  div.className = "rule";
+  div.innerHTML = `
+    <input placeholder="Current UL ..." value="${esc(p||"")}">
+    <input placeholder="field_name" value="${esc(f||"")}">
+    <select><option value="float"${t==="float"?" selected":""}>float</option>
+            <option value="int"${t==="int"?" selected":""}>int</option></select>
+    <input placeholder="%" value="${esc(s||"")}">
+    <button class="del" onclick="this.parentNode.remove()">&times;</button>`;
+  document.getElementById("c-rules").appendChild(div);
+}
+
+function fillUmac() {
+  document.getElementById("c-rules").innerHTML = "";
+  UMAC.forEach(r => addRule(r[0], r[1], r[2], r[3]));
+  document.getElementById("c-name").value = "umac-statistic";
+  document.getElementById("c-payload").value = "S99/UMACSTATISTIC";
+  document.getElementById("c-meas").value = "damm_umac_current";
+  document.getElementById("c-slabel").value = "channel";
+  document.getElementById("c-svals").value = "MCCH, SCCH1, SCCH2, SCCH3";
+  toast("15 regras do script original carregadas");
+}
+
+function collectRules() {
+  return [...document.querySelectorAll("#c-rules .rule")].map(r => {
+    const i = r.querySelectorAll("input"), s = r.querySelector("select");
+    return { match_prefix: i[0].value.trim(), field_name: i[1].value.trim(),
+             value_type: s.value, strip_suffix: i[3].value.trim() || null };
+  }).filter(r => r.match_prefix && r.field_name);
+}
+
+// ---- ações ----
+async function createDev() {
+  try {
+    await api("/api/devices", "POST", {
+      name: document.getElementById("d-name").value.trim(),
+      host: document.getElementById("d-host").value.trim(),
+      port: +document.getElementById("d-port").value,
+      site: document.getElementById("d-site").value.trim() || null,
+      wake_sequence: document.getElementById("d-wake").value,
+      timeout_s: +document.getElementById("d-timeout").value });
+    toast("dispositivo criado"); refresh();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function delDev(id) {
+  if (!confirm("Excluir dispositivo #" + id + "?")) return;
+  try { await api("/api/devices/" + id, "DELETE");
+        toast("excluído"); refresh(); } catch (e) { toast(e.message, true); }
+}
+
+async function createCmd() {
+  const svals = document.getElementById("c-svals").value
+    .split(",").map(s => s.trim()).filter(Boolean);
+  try {
+    await api("/api/commands", "POST", {
+      name: document.getElementById("c-name").value.trim(),
+      payload: document.getElementById("c-payload").value.trim(),
+      measurement: document.getElementById("c-meas").value.trim(),
+      series_label: document.getElementById("c-slabel").value.trim() || null,
+      series_values: svals,
+      interval_s: +document.getElementById("c-interval").value,
+      send_count: +document.getElementById("c-sendcount").value,
+      rules: collectRules() });
+    toast("comando criado"); refresh();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function delCmd(id) {
+  if (!confirm("Excluir comando #" + id + "?")) return;
+  try { await api("/api/commands/" + id, "DELETE");
+        toast("excluído"); refresh(); } catch (e) { toast(e.message, true); }
+}
+
+async function bind(on) {
+  try {
+    await api(on ? "/api/bind" : "/api/unbind", "POST", {
+      device_id: +document.getElementById("b-dev").value,
+      command_id: +document.getElementById("b-cmd").value });
+    toast(on ? "vinculado" : "desvinculado"); refresh();
+  } catch (e) { toast(e.message, true); }
+}
+
+const SAMPLE = `UMAC STATISTIC
+                                        MCCH   SCCH1  SCCH2  SCCH3
+Current UL Opportunity Linearization :    120     60     30      0
+Current UL Opportunity ReservdAccess :    450    220    110      0
+Current UL Opportunity RandomAccess  :    300    150     75      0
+Current UL Decoded ReservedAccess    :    430    210    105      0
+Current UL Decoded RandomAccess      :    280    140     70      0
+Current UL Undecodable RA above TH   :     12      6      3      0
+Current UL Undecodable RA below TH   :      8      4      2      0
+Current DL BSCH                      :    100     50     25      0
+Current DL BNCH                      :     90     45     22      0
+Current DL Signalling                :    600    300    150      0
+Current DL Free                      :   1200    600    300      0
+Current Calc offered traffic RA      :  12.5%   6.1%   3.0%   0.0%
+Current Calc carried traffic RA      :  11.8%   5.9%   2.9%   0.0%
+Current Calc carried traffic Uplink  :  45.2%  22.1%  11.0%   0.0%
+Current Calc carried traffic Downlnk :  38.7%  19.3%   9.6%   0.0%`;
+
+function loadSample() { document.getElementById("pv-raw").value = SAMPLE; }
+
+async function preview() {
+  const id = document.getElementById("pv-cmd").value;
+  if (!id) return toast("cadastre um comando primeiro", true);
+  try {
+    const r = await api("/api/commands/" + id + "/preview", "POST",
+                        { raw: document.getElementById("pv-raw").value });
+    let html = `<span class="pill ok">${r.fields_matched.length} fields</span> `;
+    if (r.fields_missing.length)
+      html += `<span class="pill warn">${r.fields_missing.length} sem match</span> `;
+    html += `<span style="color:var(--dim);font-size:12px">${r.lines_seen} linhas</span>`;
+    if (r.fields_missing.length)
+      html += `<p class="hint" style="margin-top:8px">Sem match: <code>${
+        esc(r.fields_missing.join(", "))}</code></p>`;
+    html += `<pre>${esc(JSON.stringify(r.series, null, 2))}</pre>`;
+    document.getElementById("pv-out").innerHTML = html;
+  } catch (e) { toast(e.message, true); }
+}
+
+async function execute() {
+  const raw = document.getElementById("ex-raw").value.trim();
+  const body = { device_id: +document.getElementById("ex-dev").value };
+  if (raw) body.payload = raw;
+  else body.command_id = +document.getElementById("ex-cmd").value;
+  const out = document.getElementById("ex-out");
+  out.innerHTML = `<span style="color:var(--dim)">executando...</span>`;
+  try {
+    const r = await api("/api/execute", "POST", body);
+    const cls = r.status === "ok" ? "ok" : (r.status === "unparsed" ? "warn" : "err");
+    out.innerHTML =
+      `<span class="pill ${cls}">${esc(r.status)}</span> ` +
+      `<span style="color:var(--dim);font-size:12px">${r.duration_ms}ms · ` +
+      `${r.bytes_read} bytes · ${r.points} pontos · ${r.attempts} tentativa(s)</span>` +
+      (r.error ? `<p class="hint" style="color:var(--err)">${esc(r.error)}</p>` : "") +
+      `<label style="margin-top:10px">Resposta bruta</label>` +
+      `<pre>${esc(r.raw) || "(vazio)"}</pre>` +
+      `<label>Parseado</label><pre>${esc(JSON.stringify(r.series, null, 2))}</pre>`;
+  } catch (e) {
+    out.innerHTML = `<span class="pill err">falha</span> <span>${esc(e.message)}</span>`;
+  }
+}
+
+async function loadMon() {
+  try {
+    const s = (await api("/api/samples?latest=1")).samples;
+    document.getElementById("sample-rows").innerHTML = s.map(x => `
+      <tr><td><b>${esc(x.device_name)}</b></td><td>${esc(x.command_name)}</td>
+      <td>${esc(x.series_value)}</td>
+      <td><code style="font-size:11px">${esc(Object.entries(x.fields)
+          .map(([k,v]) => k+"="+v).join(" "))}</code></td>
+      <td style="color:var(--dim)">${new Date(x.ts_ns/1e6).toLocaleString()}</td></tr>
+    `).join("") || `<tr><td colspan="5" style="color:var(--dim)">nenhuma amostra</td></tr>`;
+
+    const e = (await api("/api/executions?limit=40")).executions;
+    document.getElementById("exec-rows").innerHTML = e.map(x => {
+      const cls = x.status === "ok" ? "ok" : (x.status === "unparsed" ? "warn" : "err");
+      return `<tr><td style="color:var(--dim)">${
+        new Date(x.started_at*1000).toLocaleTimeString()}</td>
+        <td>${esc(x.device_name)}</td><td>${esc(x.command_name)}</td>
+        <td><span class="pill ${cls}">${esc(x.status)}</span></td>
+        <td>${x.duration_ms}</td><td>${x.bytes_read}</td><td>${x.points}</td>
+        <td style="color:var(--err);font-size:11px">${esc(x.error)}</td></tr>`;
+    }).join("") || `<tr><td colspan="8" style="color:var(--dim)">nenhuma execução</td></tr>`;
+
+    const opt = {}; if (TOKEN) opt.headers = { "X-Auth-Token": TOKEN };
+    document.getElementById("influx-out").textContent =
+      (await (await fetch("/influx", opt)).text()) || "—";
+  } catch (err) { toast(err.message, true); }
+}
+
+addRule(); refresh();
+</script>
+</body>
+</html>
