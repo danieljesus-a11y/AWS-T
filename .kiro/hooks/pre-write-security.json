@@ -1,0 +1,74 @@
+{
+  "name": "pre-write-security",
+  "description": "Varredura OWASP pre-escrita em disco. Executa antes de qualquer arquivo ser salvo para garantir conformidade com padroes de seguranca.",
+  "trigger": "pre-write",
+  "enabled": true,
+  "rules": [
+    {
+      "id": "SEC-001",
+      "name": "No Hardcoded Secrets",
+      "description": "Detecta secrets, tokens, senhas e chaves hardcoded no codigo.",
+      "severity": "critical",
+      "patterns": [
+        "password\\s*=\\s*['\"][^'\"]+['\"]",
+        "api[_-]?key\\s*=\\s*['\"][^'\"]+['\"]",
+        "secret\\s*=\\s*['\"][^'\"]+['\"]",
+        "token\\s*=\\s*['\"][^'\"]+['\"]",
+        "AWS_ACCESS_KEY_ID\\s*=\\s*['\"][^'\"]+['\"]",
+        "AWS_SECRET_ACCESS_KEY\\s*=\\s*['\"][^'\"]+['\"]"
+      ],
+      "action": "block"
+    },
+    {
+      "id": "SEC-002",
+      "name": "No SQL Injection Vectors",
+      "description": "Detecta concatenacao direta de strings em queries SQL.",
+      "severity": "high",
+      "patterns": [
+        "f['\"].*SELECT.*{",
+        "f['\"].*INSERT.*{",
+        "f['\"].*UPDATE.*{",
+        "f['\"].*DELETE.*{",
+        "\\+\\s*['\"]\\s*(SELECT|INSERT|UPDATE|DELETE)"
+      ],
+      "action": "warn"
+    },
+    {
+      "id": "SEC-003",
+      "name": "No Unsafe Deserialization",
+      "description": "Detecta uso de desserializacao insegura.",
+      "severity": "high",
+      "patterns": [
+        "pickle\\.loads",
+        "yaml\\.load\\(",
+        "eval\\(",
+        "exec\\("
+      ],
+      "action": "warn"
+    },
+    {
+      "id": "SEC-004",
+      "name": "No Disabled Security Features",
+      "description": "Detecta desabilitacao de features de seguranca.",
+      "severity": "critical",
+      "patterns": [
+        "verify\\s*=\\s*False",
+        "SECURE_SSL_REDIRECT\\s*=\\s*False",
+        "DEBUG\\s*=\\s*True"
+      ],
+      "action": "warn"
+    }
+  ],
+  "excluded_paths": [
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**",
+    "**/fixtures/**",
+    "**/mocks/**"
+  ],
+  "on_violation": {
+    "critical": "block_write",
+    "high": "show_warning",
+    "medium": "show_info"
+  }
+}

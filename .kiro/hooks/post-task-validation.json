@@ -1,0 +1,68 @@
+{
+  "name": "post-task-validation",
+  "description": "Disparador assincrono de testes apos conclusao de tarefas. Garante que toda alteracao de codigo seja validada automaticamente.",
+  "trigger": "post-task",
+  "enabled": true,
+  "validation_steps": [
+    {
+      "id": "VAL-001",
+      "name": "Unit Tests",
+      "description": "Executa testes unitarios relacionados aos arquivos modificados.",
+      "command": "npm test -- --run --changed",
+      "fallback_commands": [
+        "pytest --tb=short -q",
+        "dotnet test --no-build",
+        "go test ./..."
+      ],
+      "timeout_seconds": 120,
+      "required": true
+    },
+    {
+      "id": "VAL-002",
+      "name": "Lint Check",
+      "description": "Verifica conformidade com padroes de estilo.",
+      "command": "npm run lint",
+      "fallback_commands": [
+        "flake8 .",
+        "dotnet format --verify-no-changes",
+        "golangci-lint run"
+      ],
+      "timeout_seconds": 60,
+      "required": true
+    },
+    {
+      "id": "VAL-003",
+      "name": "Type Check",
+      "description": "Verifica tipagem estatica quando aplicavel.",
+      "command": "npx tsc --noEmit",
+      "fallback_commands": [
+        "mypy .",
+        "go vet ./..."
+      ],
+      "timeout_seconds": 60,
+      "required": false
+    },
+    {
+      "id": "VAL-004",
+      "name": "Coverage Threshold",
+      "description": "Verifica se a cobertura minima de testes e mantida.",
+      "command": "npm test -- --run --coverage",
+      "threshold": {
+        "lines": 80,
+        "branches": 70,
+        "functions": 80
+      },
+      "timeout_seconds": 180,
+      "required": false
+    }
+  ],
+  "on_failure": {
+    "action": "notify",
+    "message": "Validacao pos-tarefa falhou. Verifique os testes e corrija antes de prosseguir.",
+    "block_next_task": true
+  },
+  "on_success": {
+    "action": "log",
+    "message": "Todas as validacoes passaram com sucesso."
+  }
+}
